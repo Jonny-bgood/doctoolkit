@@ -1,0 +1,7 @@
+# Local test artifacts
+test/
+
+# OS / editor noise
+Thumbs.db
+.DS_Store
+*.log

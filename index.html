@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DocToolkit — Free Online Document Tools: Markdown to PDF, Word to PDF, QR Codes</title>
+<meta name="description" content="DocToolkit is a free collection of online document tools: convert Markdown and Word to PDF, format JSON and YAML, count words, merge images into a PDF, and create QR codes — all in your browser.">
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.7.0/mammoth.browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
+<style>
+  :root {
+    --link: #0645ad;
+    --link-visited: #5a3696;
+    --text: #222;
+    --muted: #555;
+    --border: #bbb;
+    --light-border: #ddd;
+    --panel: #f7f7f7;
+    --accent: #0066cc;
+    --accent-hover: #004999;
+    --danger: #b00020;
+    --ok: #147a32;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 15px/1.62 Arial, "Segoe UI", Helvetica, sans-serif;
+    color: var(--text);
+    background: #fff;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  a { color: var(--link); }
+  a:visited { color: var(--link-visited); }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 0 14px; width: 100%; }
+
+  /* ----- header / nav (classic utility-site style) ----- */
+  header.site { border-bottom: 1px solid var(--light-border); background: #fff; }
+  .head { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding-top: 10px; padding-bottom: 10px; }
+  .logo { font-size: 22px; font-weight: bold; text-decoration: none; color: #222; }
+  .logo:visited { color: #222; }
+  .logo span { color: var(--accent); }
+  .logo:hover { text-decoration: none; }
+  nav#nav { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .tab {
+    padding: 6px 11px;
+    border: 1px solid var(--border);
+    background: #f2f2f2;
+    color: #123;
+    text-decoration: none;
+    font-size: 13px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+  .tab:visited { color: #123; }
+  .tab:hover { background: #e4e4e4; text-decoration: none; }
+  .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .tab.active:visited { color: #fff; }
+  nav.legalnav { margin-left: auto; display: flex; gap: 14px; font-size: 13px; }
+
+  /* ----- page intro ----- */
+  h1 { font-size: 26px; margin: 18px 0 4px; }
+  .tagline { color: var(--muted); margin: 0 0 6px; }
+  #status { font-size: 13px; color: var(--muted); }
+
+  /* ----- tool workspace ----- */
+  .workarea { height: 600px; margin-top: 12px; }
+  .tool { display: none; height: 100%; min-height: 0; }
+  .tool.active { display: flex; flex-direction: column; gap: 12px; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; height: 100%; min-height: 0; }
+  .pane {
+    background: var(--panel);
+    border: 1px solid var(--light-border);
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .pane-label {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--muted);
+    padding: 9px 13px;
+    border-bottom: 1px solid var(--light-border);
+    background: #efefef;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .pane-label .grow { flex: 1; }
+  textarea {
+    flex: 1;
+    border: none;
+    outline: none;
+    resize: none;
+    padding: 14px;
+    font-family: Consolas, "SF Mono", Menlo, monospace;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text);
+    background: #fff;
+    min-height: 120px;
+  }
+  .scroll { flex: 1; overflow: auto; padding: 18px 22px; background: #fff; }
+  .content { max-width: 760px; margin: 0 auto; font-size: 15px; line-height: 1.65; }
+  .content img { max-width: 100%; }
+  .content pre, pre.code {
+    background: #f1f3f7;
+    padding: 12px;
+    border-radius: 3px;
+    overflow-x: auto;
+    font-size: 13px;
+    font-family: Consolas, Menlo, monospace;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .content code { font-family: Consolas, Menlo, monospace; font-size: 13px; }
+  .content blockquote { border-left: 3px solid var(--border); margin: 0; padding-left: 14px; color: var(--muted); }
+  .content table { border-collapse: collapse; }
+  .content th, .content td { border: 1px solid var(--border); padding: 6px 10px; }
+  .content hr { border: none; border-top: 1px solid var(--border); }
+  button, .btn {
+    background: var(--accent);
+    color: #fff;
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+    padding: 7px 13px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    font-family: inherit;
+    display: inline-block;
+    text-decoration: none;
+  }
+  button:hover, .btn:hover { background: var(--accent-hover); border-color: var(--accent-hover); text-decoration: none; }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  .ghost { background: #f2f2f2; color: #333; border: 1px solid var(--border); font-weight: normal; }
+  .ghost:hover { background: #e4e4e4; color: #000; }
+  .tiny { padding: 5px 9px; font-size: 12px; }
+  input[type="file"] { display: none; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  input[type="text"], input[type="url"], select {
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 7px 9px;
+    font-size: 14px;
+    font-family: inherit;
+    background: #fff;
+    color: var(--text);
+    outline: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  .drop {
+    border: 2px dashed var(--border);
+    border-radius: 4px;
+    padding: 32px 20px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 14px;
+    margin: 18px auto;
+    max-width: 560px;
+    cursor: pointer;
+    background: #fff;
+    transition: border-color .15s, background .15s;
+  }
+  .drop.over { border-color: var(--accent); background: #eef5ff; }
+  .drop strong { color: var(--text); }
+  .center { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 22px; overflow: auto; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; width: 100%; }
+  .stat { background: #fff; border: 1px solid var(--light-border); border-radius: 4px; padding: 12px 14px; }
+  .stat b { display: block; font-size: 22px; }
+  .stat span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .err { color: var(--danger); font-size: 13px; white-space: pre-wrap; }
+  .ok { color: var(--ok); font-size: 13px; }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 12px; padding: 16px; justify-content: center; }
+  .thumb {
+    width: 130px; background: #fff; border: 1px solid var(--light-border);
+    border-radius: 4px; padding: 8px; font-size: 11px; color: var(--muted); text-align: center;
+  }
+  .thumb img { width: 100%; height: 84px; object-fit: cover; border-radius: 3px; display: block; margin-bottom: 6px; }
+  .thumb .row { display: flex; gap: 4px; justify-content: center; margin-top: 6px; }
+  .empty { color: var(--muted); font-size: 14px; text-align: center; padding: 30px 16px; }
+
+  /* ----- ad slots (paste AdSense code inside) ----- */
+  .ad-slot {
+    min-height: 90px;
+    background: #fafafa;
+    border: 1px dashed #d5d5d5;
+    color: #aaa;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 22px 0;
+    border-radius: 3px;
+  }
+
+  /* ----- long-form content ----- */
+  .below { margin: 8px 0 34px; }
+  .below h2 { font-size: 21px; margin: 30px 0 8px; border-bottom: 1px solid var(--light-border); padding-bottom: 4px; }
+  .below h3 { font-size: 17px; margin: 22px 0 6px; }
+  .below p { margin: 8px 0; }
+  .below ul, .below ol { margin: 8px 0; padding-left: 22px; }
+  .below li { margin: 4px 0; }
+  .below table.ref { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  .below table.ref th, .below table.ref td { border: 1px solid var(--light-border); padding: 8px 10px; text-align: left; font-size: 14px; }
+  .below table.ref th { background: var(--panel); }
+  details.faq { border: 1px solid var(--light-border); border-radius: 4px; padding: 10px 14px; margin: 8px 0; background: #fff; }
+  details.faq summary { cursor: pointer; font-weight: bold; }
+  details.faq p { margin: 8px 0 2px; color: #444; }
+  .quicklinks { background: var(--panel); border: 1px solid var(--light-border); border-radius: 4px; padding: 14px 18px; margin: 16px 0; }
+  .quicklinks b { display: block; margin-bottom: 6px; }
+  .quicklinks a { margin-right: 14px; white-space: nowrap; font-size: 14px; }
+
+  /* ----- footer ----- */
+  footer.site {
+    border-top: 1px solid var(--light-border);
+    background: var(--panel);
+    padding: 18px 0 26px;
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: auto;
+  }
+  footer.site p { margin: 6px 0; text-align: center; }
+  footer.site .disclaimer { font-size: 12px; max-width: 860px; margin-left: auto; margin-right: auto; }
+  footer.site strong { color: #333; }
+
+  @media (max-width: 860px) {
+    .split { grid-template-columns: 1fr; }
+    .workarea { height: 900px; }
+    nav.legalnav { margin-left: 0; }
+    h1 { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap head">
+    <a class="logo" href="index.html">Doc<span>Toolkit</span></a>
+    <nav id="nav">
+      <a href="#" class="tab active" data-tool="md">Markdown → PDF</a>
+      <a href="#" class="tab" data-tool="word">Word → PDF</a>
+      <a href="#" class="tab" data-tool="json">JSON / YAML</a>
+      <a href="#" class="tab" data-tool="text">Text Tools</a>
+      <a href="#" class="tab" data-tool="img">Images → PDF</a>
+      <a href="#" class="tab" data-tool="qr">QR Code</a>
+    </nav>
+    <nav class="legalnav">
+      <a href="privacy.html">Privacy Policy</a>
+      <a href="terms.html">Terms of Service</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <h1>Free Online Document Tools</h1>
+  <p class="tagline">Convert Markdown and Word to PDF, format JSON, count words, merge images, and create QR codes — no uploads, no signup. <span id="status">Ready</span></p>
+
+  <div class="workarea">
+
+    <!-- 1. Markdown → PDF -->
+    <section class="tool active" id="tool-md">
+      <div class="split">
+        <div class="pane">
+          <div class="pane-label">Markdown <span class="grow"></span>
+            <button class="ghost tiny" id="mdClear">Clear</button>
+            <button class="tiny" id="mdDownload">Download PDF</button>
+          </div>
+          <textarea id="mdEditor" placeholder="# Start typing Markdown here..."># Hello World
+
+This is a **Markdown** to PDF converter.
+
+## Features
+
+- Live preview
+- One-click PDF export
+- Tables, code, and images supported
+
+> Blockquotes work too.
+
+```js
+console.log("code blocks work");
+```
+
+| Column A | Column B |
+| -------- | -------- |
+| 1        | 2        |
+</textarea>
+        </div>
+        <div class="pane">
+          <div class="pane-label">Preview</div>
+          <div class="scroll"><div class="content" id="mdPreview"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Word → PDF -->
+    <section class="tool" id="tool-word">
+      <div class="pane" style="flex:1">
+        <div class="pane-label">Word (.docx) → PDF <span class="grow"></span>
+          <button class="ghost tiny" id="wordClear">Clear</button>
+          <button class="tiny" id="wordDownload" disabled>Download PDF</button>
+        </div>
+        <label class="drop" id="wordDrop" for="wordFile">
+          <strong>Drop a .docx file here</strong> or click to choose one<br>
+          <span style="font-size:12px">Converted in your browser — nothing is uploaded</span>
+        </label>
+        <input type="file" id="wordFile" accept=".docx">
+        <div class="scroll" id="wordScroll" style="display:none"><div class="content" id="wordPreview"></div></div>
+      </div>
+    </section>
+
+    <!-- 3. JSON / YAML -->
+    <section class="tool" id="tool-json">
+      <div class="split">
+        <div class="pane">
+          <div class="pane-label">Input <span class="grow"></span>
+            <select id="jsonMode"><option value="json">JSON</option><option value="yaml">YAML</option></select>
+            <button class="ghost tiny" id="jsonClear">Clear</button>
+            <button class="tiny" id="jsonFormat">Format</button>
+            <button class="ghost tiny" id="jsonDownload" disabled>PDF</button>
+          </div>
+          <textarea id="jsonInput" placeholder='{"paste": "json or yaml here"}'></textarea>
+        </div>
+        <div class="pane">
+          <div class="pane-label">Output</div>
+          <div class="scroll">
+            <div id="jsonStatus" class="err" style="margin-bottom:10px"></div>
+            <pre class="code" id="jsonOutput" style="margin:0"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Text Tools -->
+    <section class="tool" id="tool-text">
+      <div class="pane" style="flex:1">
+        <div class="pane-label">Text Tools <span class="grow"></span>
+          <button class="ghost tiny" id="textClear">Clear</button>
+          <button class="ghost tiny" id="textCopy">Copy</button>
+          <button class="tiny" id="textDownload">PDF</button>
+        </div>
+        <div class="toolbar" style="padding:10px 14px; border-bottom:1px solid var(--light-border); background:#fff">
+          <button class="ghost tiny" data-case="upper">UPPERCASE</button>
+          <button class="ghost tiny" data-case="lower">lowercase</button>
+          <button class="ghost tiny" data-case="title">Title Case</button>
+          <button class="ghost tiny" data-case="camel">camelCase</button>
+          <button class="ghost tiny" data-case="snake">snake_case</button>
+          <button class="ghost tiny" data-case="kebab">kebab-case</button>
+          <button class="ghost tiny" data-case="spaces">Trim spaces</button>
+          <button class="ghost tiny" data-case="lines">Remove blank lines</button>
+        </div>
+        <textarea id="textInput" placeholder="Paste or type any text here…"></textarea>
+        <div class="stats" id="textStats" style="padding:0 14px 14px; width:100%"></div>
+      </div>
+    </section>
+
+    <!-- 5. Images → PDF -->
+    <section class="tool" id="tool-img">
+      <div class="pane" style="flex:1">
+        <div class="pane-label">Images → PDF <span class="grow"></span>
+          <select id="imgSize"><option value="a4">A4</option><option value="letter">US Letter</option></select>
+          <button class="ghost tiny" id="imgClear">Clear all</button>
+          <button class="tiny" id="imgDownload" disabled>Download PDF</button>
+        </div>
+        <label class="drop" id="imgDrop" for="imgFile">
+          <strong>Drop images here</strong> (JPG / PNG) or click to choose<br>
+          <span style="font-size:12px">Each image becomes a page — use ↑ ↓ to reorder</span>
+        </label>
+        <input type="file" id="imgFile" accept="image/*" multiple>
+        <div class="thumbs" id="imgList"></div>
+        <div class="empty" id="imgEmpty">No images added yet.</div>
+      </div>
+    </section>
+
+    <!-- 6. QR Code -->
+    <section class="tool" id="tool-qr">
+      <div class="center">
+        <div class="toolbar" style="max-width:760px; width:100%; justify-content:center">
+          <input type="text" id="qrText" value="https://example.com" placeholder="Enter text or URL" style="flex:1; min-width:240px">
+          <select id="qrSize"><option value="256">256 px</option><option value="512" selected>512 px</option><option value="1024">1024 px</option></select>
+          <select id="qrEC"><option value="M" selected>EC: M</option><option value="L">EC: L</option><option value="Q">EC: Q</option><option value="H">EC: H</option></select>
+          <label class="btn ghost" style="padding:7px 9px">FG<input type="color" id="qrDark" value="#000000"></label>
+          <label class="btn ghost" style="padding:7px 9px">BG<input type="color" id="qrLight" value="#ffffff"></label>
+          <button id="qrDownload">Download PNG</button>
+        </div>
+        <div class="pane" style="padding:24px; align-items:center">
+          <canvas id="qrCanvas" width="512" height="512" style="max-width:100%; height:auto; image-rendering:pixelated"></canvas>
+          <div id="qrError" class="err" style="margin-top:12px"></div>
+        </div>
+        <div class="empty" style="padding:0">Scan test: point a phone camera at the code above.</div>
+      </div>
+    </section>
+
+  </div><!-- /workarea -->
+
+  <!-- AdSense slot 1: paste your <ins class="adsbygoogle"> code here -->
+  <div class="ad-slot">Advertisement</div>
+
+  <div class="below">
+
+    <h2>What is DocToolkit?</h2>
+    <p>DocToolkit is a free collection of browser-based document tools that handles the small conversion and formatting jobs you run into every day. Need a Markdown file as a PDF? A Word document on a phone that can't open .docx? A stack of photos merged into one printable PDF? A QR code for a menu or a Wi-Fi sign? It's all here, on one page, in six tools you can switch between with the buttons at the top.</p>
+    <p>The best part: everything runs <strong>inside your own browser</strong>. Your files are never uploaded to a server, never stored, and never seen by anyone but you. That makes DocToolkit fast (no upload/download round trip) and private (nothing to leak).</p>
+
+    <h2>How to use the Markdown to PDF converter</h2>
+    <p>The Markdown to PDF tool is the flagship of DocToolkit. Type or paste Markdown on the left, watch it render as formatted HTML on the right, then hit <strong>Download PDF</strong> to save a clean A4 document.</p>
+    <ol>
+      <li>Paste your Markdown (or start from the sample already in the box).</li>
+      <li>Check the live preview — headings, bold, lists, tables, blockquotes, and code blocks all render as you type.</li>
+      <li>Click <strong>Download PDF</strong>. The file saves as <code>document.pdf</code> with sensible page breaks that avoid splitting code blocks and tables across pages.</li>
+    </ol>
+    <p>It supports full GitHub-flavored Markdown, so it works with README files, release notes, meeting notes, and anything else written in Markdown. Great for students, developers, and writers who want a formatted PDF without opening Word.</p>
+
+    <h2>How to convert a Word document to PDF</h2>
+    <p>Word to PDF solves a universal problem: someone sends you a <code>.docx</code> and you can't open it — or you need to send a document that looks the same on every device.</p>
+    <ol>
+      <li>Click the <strong>Word → PDF</strong> tab.</li>
+      <li>Drop your .docx file onto the dashed box (or click to browse).</li>
+      <li>The document converts to a formatted preview right away — your original file never leaves your computer.</li>
+      <li>Click <strong>Download PDF</strong> to save the result.</li>
+    </ol>
+    <p>This is perfect for viewing Word documents on a Chromebook, phone, or tablet where Word isn't installed, and for producing fixed-layout PDFs that can't be accidentally edited.</p>
+
+    <h2>Free online JSON and YAML formatter</h2>
+    <p>Developers spend a surprising amount of time cleaning up machine-generated JSON and YAML. The JSON / YAML tool formats and validates either one instantly:</p>
+    <ul>
+      <li><strong>Format</strong> — pretty-prints the input with consistent two-space indentation.</li>
+      <li><strong>Validate</strong> — a green ✓ means your data is valid; a red ✗ shows the exact error and position so you can fix it fast.</li>
+      <li><strong>PDF</strong> — export the formatted output when you need to attach code to a report or ticket.</li>
+    </ul>
+    <p>Switch between JSON and YAML with the dropdown — the same button both formats and validates, so it doubles as a linter.</p>
+
+    <h2>Word counter and text case converter</h2>
+    <p>The Text Tools tab is a small writing workstation. Paste any text and get live stats — words, characters, characters without spaces, sentences, paragraphs, and estimated reading time. One click transforms the text itself:</p>
+    <ul>
+      <li><strong>UPPERCASE</strong>, <strong>lowercase</strong>, and <strong>Title Case</strong> for headlines and headers.</li>
+      <li><strong>camelCase</strong>, <strong>snake_case</strong>, and <strong>kebab-case</strong> for developers naming variables, files, and CSS classes.</li>
+      <li><strong>Trim spaces</strong> and <strong>Remove blank lines</strong> to clean up copy-pasted text.</li>
+    </ul>
+    <p>Copy the result to the clipboard, or export it as a PDF with the button in the toolbar.</p>
+
+    <h2>How to combine images into one PDF</h2>
+    <p>The Images → PDF merger turns a folder of JPGs and PNGs into a single multi-page document — ideal for receipts, photos, signed forms, or scanned pages.</p>
+    <ol>
+      <li>Drop several images at once onto the dashed box.</li>
+      <li>Reorder them with the <strong>↑</strong> and <strong>↓</strong> buttons; remove any you don't want with <strong>✕</strong>.</li>
+      <li>Pick <strong>A4</strong> or <strong>US Letter</strong> page size.</li>
+      <li>Click <strong>Download PDF</strong> — each image becomes one page, scaled to fit and centered.</li>
+    </ol>
+    <p>No image editing, no waiting for emails to send yourself photos, no installing software.</p>
+
+    <h2>How to make a QR code free</h2>
+    <p>The QR Code generator makes a scannable code for any text or URL — a website, a Wi-Fi password, a contact card, a menu link.</p>
+    <ul>
+      <li>Type your text and the code updates live.</li>
+      <li>Choose size (256, 512, or 1024 px) and error correction level. Higher error correction (Q or H) survives more damage or overlaying a logo, but makes a denser code.</li>
+      <li>Use the FG / BG color pickers to match your brand, then <strong>Download PNG</strong>.</li>
+    </ul>
+    <p>Always test-scan your code with a phone camera before printing it — that one habit saves a lot of reprints.</p>
+
+    <h2>Which tool should I use?</h2>
+    <table class="ref">
+      <tr><th>If you need to…</th><th>Use this tool</th></tr>
+      <tr><td>Turn Markdown into a formatted PDF</td><td><a href="#" class="tab" data-tool="md">Markdown → PDF</a></td></tr>
+      <tr><td>Open or share a .docx as a fixed document</td><td><a href="#" class="tab" data-tool="word">Word → PDF</a></td></tr>
+      <tr><td>Pretty-print or check config files and API data</td><td><a href="#" class="tab" data-tool="json">JSON / YAML</a></td></tr>
+      <tr><td>Count words, fix capitalization, clean up text</td><td><a href="#" class="tab" data-tool="text">Text Tools</a></td></tr>
+      <tr><td>Stitch photos or scans into one PDF</td><td><a href="#" class="tab" data-tool="img">Images → PDF</a></td></tr>
+      <tr><td>Generate a QR code for print or screen</td><td><a href="#" class="tab" data-tool="qr">QR Code</a></td></tr>
+    </table>
+
+    <h2>Why use a browser-based tool?</h2>
+    <p>Traditional converters make you upload your document, wait, and download the result — with your private files passing through someone else's servers in between. DocToolkit does the work locally with well-known open-source libraries (marked, html2pdf.js, jsPDF, mammoth, and qrcode-generator), which means:</p>
+    <ul>
+      <li><strong>Privacy</strong> — documents never leave your device. The footer promise isn't marketing; it's how the page is built.</li>
+      <li><strong>Speed</strong> — no upload, no queue, no server round trip. Conversion starts the moment you click.</li>
+      <li><strong>Availability</strong> — once the page has loaded, the tools keep working even if your connection is flaky.</li>
+      <li><strong>Cost</strong> — free, with no account, no watermarks, and no daily limits.</li>
+    </ul>
+
+    <div class="ad-slot">Advertisement</div>
+
+    <h2>Frequently asked questions</h2>
+
+    <details class="faq">
+      <summary>Is DocToolkit really free?</summary>
+      <p>Yes. All six tools are free to use with no account, no watermarks, and no usage limits. The site is supported by advertising, which is why you'll see clearly marked ad spaces on the page.</p>
+    </details>
+
+    <details class="faq">
+      <summary>Do you upload or store my files?</summary>
+      <p>No. File conversion happens entirely in your browser using JavaScript. Your documents, images, and text are never sent to a server, never saved, and disappear when you close the tab. See the <a href="privacy.html">Privacy Policy</a> for the full details.</p>
+    </details>
+
+    <details class="faq">
+      <summary>Which browsers are supported?</summary>
+      <p>Any modern browser: Chrome, Edge, Firefox, or Safari, current versions. Because the tools use standard web APIs, an up-to-date browser on Windows, Mac, Linux, Android, or iOS will work.</p>
+    </details>
+
+    <details class="faq">
+      <summary>Can I use DocToolkit on my phone?</summary>
+      <p>Yes. The layout adapts to small screens, and you can pick files with your phone's normal file picker. PDF and QR downloads go to your device's usual download location.</p>
+    </details>
+
+    <details class="faq">
+      <summary>My PDF didn't download — what happened?</summary>
+      <p>Check whether your browser blocked the download (a bar may appear at the top or bottom of the window asking you to allow it), and make sure pop-up blocking isn't stopping the file. Download the page once more after allowing downloads for this site.</p>
+    </details>
+
+    <details class="faq">
+      <summary>Can I use these documents commercially?</summary>
+      <p>The output you create is yours. You are responsible for making sure you have the right to use any content you put into the tools — see the <a href="terms.html">Terms of Service</a>.</p>
+    </details>
+
+    <div class="quicklinks">
+      <b>Quick links:</b>
+      <a href="#" class="tab" data-tool="md">Markdown to PDF</a>
+      <a href="#" class="tab" data-tool="word">Word to PDF</a>
+      <a href="#" class="tab" data-tool="json">JSON Formatter</a>
+      <a href="#" class="tab" data-tool="text">Word Counter</a>
+      <a href="#" class="tab" data-tool="img">Image to PDF</a>
+      <a href="#" class="tab" data-tool="qr">QR Code Generator</a>
+    </div>
+
+  </div><!-- /below -->
+
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <p><strong>DocToolkit © 2026 All Rights Reserved.</strong></p>
+    <p>All tools run entirely in your browser — files never leave your device.</p>
+    <p>
+      <a href="privacy.html">Privacy Policy</a> &nbsp;·&nbsp;
+      <a href="terms.html">Terms of Service</a> &nbsp;·&nbsp;
+      <a href="index.html">Home</a>
+    </p>
+    <p class="disclaimer">DocToolkit is an independent project and is not affiliated with, endorsed by, or sponsored by any document or software vendor referenced on this site. All product names and trademarks are the property of their respective owners. Open-source libraries used by this site are licensed under their respective licenses.</p>
+    <p><strong>Other Pages:</strong> <a href="index.html">Home</a> · <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a></p>
+  </div>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const setStatus = msg => { $('status').textContent = msg; };
+
+/* ---------- Tab navigation ---------- */
+$('nav').addEventListener('click', e => {
+  const btn = e.target.closest('.tab');
+  if (!btn) return;
+  e.preventDefault();
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t === btn));
+  document.querySelectorAll('.tool').forEach(s => s.classList.toggle('active', s.id === 'tool-' + btn.dataset.tool));
+  setStatus(btn.textContent + ' ready');
+  document.querySelector('.workarea').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+/* ---------- Shared PDF helper ---------- */
+async function saveElementPdf(el, filename, statusMsg) {
+  const opt = {
+    margin: [0.6, 0.6],
+    filename,
+    image: { type: 'jpeg', quality: 0.95 },
+    html2canvas: { scale: 2, useCORS: true },
+    jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' },
+    pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+  };
+  await html2pdf().set(opt).from(el).save();
+  setStatus(statusMsg);
+}
+
+/* ---------- 1. Markdown ---------- */
+marked.setOptions({ breaks: true, gfm: true });
+const mdRender = () => { $('mdPreview').innerHTML = marked.parse($('mdEditor').value); };
+$('mdEditor').addEventListener('input', mdRender);
+mdRender();
+$('mdClear').addEventListener('click', () => { $('mdEditor').value = ''; mdRender(); $('mdEditor').focus(); });
+$('mdDownload').addEventListener('click', async () => {
+  if (!$('mdEditor').value.trim()) return setStatus('Nothing to export.');
+  $('mdDownload').disabled = true;
+  setStatus('Generating PDF…');
+  try { await saveElementPdf($('mdPreview'), 'document.pdf', 'PDF downloaded.'); }
+  catch (err) { setStatus('Export failed: ' + err.message); }
+  finally { $('mdDownload').disabled = false; }
+});
+
+/* ---------- 2. Word → PDF ---------- */
+function loadWord(file) {
+  if (!file) return;
+  if (!/\.docx$/i.test(file.name)) return setStatus('Please choose a .docx file.');
+  setStatus('Converting ' + file.name + '…');
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const result = await mammoth.convertToHtml({ arrayBuffer: reader.result });
+      $('wordPreview').innerHTML = result.value || '<p class="empty">(document was empty)</p>';
+      $('wordScroll').style.display = 'block';
+      $('wordDrop').style.display = 'none';
+      $('wordDownload').disabled = false;
+      setStatus('Converted ' + file.name + (result.messages.length ? ' (' + result.messages.length + ' warnings)' : ''));
+    } catch (err) {
+      setStatus('Conversion failed: ' + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+$('wordFile').addEventListener('change', e => loadWord(e.target.files[0]));
+const wordDrop = $('wordDrop');
+['dragover', 'dragenter'].forEach(ev => wordDrop.addEventListener(ev, e => { e.preventDefault(); wordDrop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => wordDrop.addEventListener(ev, e => { e.preventDefault(); wordDrop.classList.remove('over'); }));
+wordDrop.addEventListener('drop', e => loadWord(e.dataTransfer.files[0]));
+$('wordClear').addEventListener('click', () => {
+  $('wordPreview').innerHTML = '';
+  $('wordScroll').style.display = 'none';
+  $('wordDrop').style.display = 'block';
+  $('wordDownload').disabled = true;
+  $('wordFile').value = '';
+  setStatus('Ready');
+});
+$('wordDownload').addEventListener('click', async () => {
+  $('wordDownload').disabled = true;
+  setStatus('Generating PDF…');
+  try { await saveElementPdf($('wordPreview'), 'document.pdf', 'PDF downloaded.'); }
+  catch (err) { setStatus('Export failed: ' + err.message); }
+  finally { $('wordDownload').disabled = false; }
+});
+
+/* ---------- 3. JSON / YAML ---------- */
+function formatCode() {
+  const input = $('jsonInput').value;
+  const out = $('jsonOutput');
+  const status = $('jsonStatus');
+  status.textContent = '';
+  out.textContent = '';
+  if (!input.trim()) { status.textContent = 'Paste some JSON or YAML first.'; return; }
+  try {
+    if ($('jsonMode').value === 'json') {
+      out.textContent = JSON.stringify(JSON.parse(input), null, 2);
+    } else {
+      out.textContent = jsyaml.dump(jsyaml.load(input), { indent: 2, lineWidth: 100 });
+    }
+    status.className = 'ok';
+    status.textContent = '✓ Valid ' + $('jsonMode').value.toUpperCase();
+    $('jsonDownload').disabled = false;
+    setStatus($('jsonMode').value.toUpperCase() + ' formatted.');
+  } catch (err) {
+    status.className = 'err';
+    status.textContent = '✗ ' + err.message;
+    $('jsonDownload').disabled = true;
+    setStatus('Invalid ' + $('jsonMode').value.toUpperCase());
+  }
+}
+$('jsonFormat').addEventListener('click', formatCode);
+$('jsonMode').addEventListener('change', formatCode);
+$('jsonClear').addEventListener('click', () => {
+  $('jsonInput').value = ''; $('jsonOutput').textContent = '';
+  $('jsonStatus').textContent = ''; $('jsonDownload').disabled = true; setStatus('Ready');
+});
+$('jsonDownload').addEventListener('click', async () => {
+  setStatus('Generating PDF…');
+  try { await saveElementPdf($('jsonOutput'), 'code.pdf', 'PDF downloaded.'); }
+  catch (err) { setStatus('Export failed: ' + err.message); }
+});
+
+/* ---------- 4. Text Tools ---------- */
+const titleCase = s => s.replace(/\S+/g, w => w[0].toUpperCase() + w.slice(1).toLowerCase());
+const words = s => s.trim().toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+function transformText(kind) {
+  const el = $('textInput');
+  let s = el.value;
+  switch (kind) {
+    case 'upper': s = s.toUpperCase(); break;
+    case 'lower': s = s.toLowerCase(); break;
+    case 'title': s = titleCase(s); break;
+    case 'camel': { const w = words(s); s = w.length ? w[0] + w.slice(1).map(x => x[0].toUpperCase() + x.slice(1)).join('') : ''; break; }
+    case 'snake': s = words(s).join('_'); break;
+    case 'kebab': s = words(s).join('-'); break;
+    case 'spaces': s = s.split('\n').map(l => l.replace(/[ \t]+/g, ' ').trimEnd()).join('\n').trim(); break;
+    case 'lines': s = s.split('\n').filter(l => l.trim() !== '').join('\n'); break;
+  }
+  el.value = s;
+  updateStats();
+  setStatus('Applied: ' + kind);
+}
+document.querySelectorAll('[data-case]').forEach(b => b.addEventListener('click', () => transformText(b.dataset.case)));
+function updateStats() {
+  const s = $('textInput').value;
+  const w = s.trim() ? s.trim().split(/\s+/).length : 0;
+  const sentences = (s.match(/[.!?]+/g) || []).length;
+  const paras = s.trim() ? s.trim().split(/\n\s*\n/).length : 0;
+  const mins = Math.max(1, Math.round(w / 200));
+  $('textStats').innerHTML = `
+    <div class="stat"><b>${w}</b><span>Words</span></div>
+    <div class="stat"><b>${s.length}</b><span>Characters</span></div>
+    <div class="stat"><b>${s.replace(/\s/g, '').length}</b><span>No spaces</span></div>
+    <div class="stat"><b>${sentences}</b><span>Sentences</span></div>
+    <div class="stat"><b>${paras}</b><span>Paragraphs</span></div>
+    <div class="stat"><b>${mins} min</b><span>Reading time</span></div>`;
+}
+$('textInput').addEventListener('input', updateStats);
+updateStats();
+$('textClear').addEventListener('click', () => { $('textInput').value = ''; updateStats(); setStatus('Ready'); });
+$('textCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('textInput').value); setStatus('Copied to clipboard.'); }
+  catch (e) { setStatus('Copy blocked by browser.'); }
+});
+$('textDownload').addEventListener('click', async () => {
+  if (!$('textInput').value.trim()) return setStatus('Nothing to export.');
+  setStatus('Generating PDF…');
+  try {
+    const div = document.createElement('div');
+    div.className = 'content';
+    div.style.whiteSpace = 'pre-wrap';
+    div.textContent = $('textInput').value;
+    document.body.appendChild(div);
+    await saveElementPdf(div, 'text.pdf', 'PDF downloaded.');
+    div.remove();
+  } catch (err) { setStatus('Export failed: ' + err.message); }
+});
+
+/* ---------- 5. Images → PDF ---------- */
+let imageList = [];
+function renderImages() {
+  const list = $('imgList');
+  list.innerHTML = '';
+  $('imgEmpty').style.display = imageList.length ? 'none' : 'block';
+  $('imgDownload').disabled = !imageList.length;
+  imageList.forEach((im, i) => {
+    const d = document.createElement('div');
+    d.className = 'thumb';
+    d.innerHTML = `<img src="${im.dataUrl}" alt="">
+      <div title="${im.name}">${im.name.length > 16 ? im.name.slice(0, 14) + '…' : im.name}</div>
+      <div class="row">
+        <button class="ghost tiny" data-up="${i}" ${i === 0 ? 'disabled' : ''}>↑</button>
+        <button class="ghost tiny" data-down="${i}" ${i === imageList.length - 1 ? 'disabled' : ''}>↓</button>
+        <button class="ghost tiny" data-del="${i}">✕</button>
+      </div>`;
+    list.appendChild(d);
+  });
+}
+$('imgList').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.up !== undefined) { const i = +b.dataset.up; [imageList[i - 1], imageList[i]] = [imageList[i], imageList[i - 1]]; }
+  if (b.dataset.down !== undefined) { const i = +b.dataset.down; [imageList[i + 1], imageList[i]] = [imageList[i], imageList[i + 1]]; }
+  if (b.dataset.del !== undefined) imageList.splice(+b.dataset.del, 1);
+  renderImages();
+});
+function addImages(files) {
+  const imgs = [...files].filter(f => f.type.startsWith('image/'));
+  if (!imgs.length) return;
+  setStatus('Loading ' + imgs.length + ' image(s)…');
+  let pending = imgs.length;
+  imgs.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const probe = new Image();
+      probe.onload = () => {
+        imageList.push({
+          dataUrl: reader.result,
+          w: probe.naturalWidth,
+          h: probe.naturalHeight,
+          name: file.name,
+          format: file.type === 'image/png' ? 'PNG' : 'JPEG'
+        });
+        if (--pending === 0) { renderImages(); setStatus(imageList.length + ' image(s) ready.'); }
+      };
+      probe.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+$('imgFile').addEventListener('change', e => { addImages(e.target.files); e.target.value = ''; });
+const imgDrop = $('imgDrop');
+['dragover', 'dragenter'].forEach(ev => imgDrop.addEventListener(ev, e => { e.preventDefault(); imgDrop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => imgDrop.addEventListener(ev, e => { e.preventDefault(); imgDrop.classList.remove('over'); }));
+imgDrop.addEventListener('drop', e => addImages(e.dataTransfer.files));
+$('imgClear').addEventListener('click', () => { imageList = []; renderImages(); setStatus('Ready'); });
+$('imgDownload').addEventListener('click', () => {
+  if (!imageList.length) return;
+  try {
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ unit: 'pt', format: $('imgSize').value });
+    const M = 36;
+    const pw = pdf.internal.pageSize.getWidth() - M * 2;
+    const ph = pdf.internal.pageSize.getHeight() - M * 2;
+    imageList.forEach((im, i) => {
+      if (i > 0) pdf.addPage();
+      const r = Math.min(pw / im.w, ph / im.h);
+      const w = im.w * r, h = im.h * r;
+      pdf.addImage(im.dataUrl, im.format, M + (pw - w) / 2, M + (ph - h) / 2, w, h);
+    });
+    pdf.save('images.pdf');
+    setStatus('PDF downloaded.');
+  } catch (err) { setStatus('Export failed: ' + err.message); }
+});
+
+/* ---------- 6. QR Code ---------- */
+function qrUpdate() {
+  const text = $('qrText').value;
+  const errEl = $('qrError');
+  const canvas = $('qrCanvas');
+  errEl.textContent = '';
+  if (!text.trim()) { errEl.textContent = 'Enter some text first.'; return; }
+  try {
+    const qr = qrcode(0, $('qrEC').value); // 0 = auto-detect version
+    qr.addData(text);
+    qr.make();
+    const count = qr.getModuleCount();
+    const quiet = 4;
+    const total = count + quiet * 2;
+    const target = +$('qrSize').value;
+    const cell = Math.max(2, Math.floor(target / total));
+    const size = cell * total;
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = $('qrLight').value;
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = $('qrDark').value;
+    for (let r = 0; r < count; r++) {
+      for (let c = 0; c < count; c++) {
+        if (qr.isDark(r, c)) ctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell);
+      }
+    }
+  } catch (err) {
+    errEl.textContent = 'Error: ' + err.message;
+  }
+}
+['qrText', 'qrSize', 'qrEC', 'qrDark', 'qrLight'].forEach(id => $(id).addEventListener('input', qrUpdate));
+qrUpdate();
+$('qrDownload').addEventListener('click', () => {
+  if (!$('qrText').value.trim()) return setStatus('Enter some text first.');
+  const a = document.createElement('a');
+  a.href = $('qrCanvas').toDataURL('image/png');
+  a.download = 'qrcode.png';
+  a.click();
+  setStatus('QR code downloaded.');
+});
+</script>
+</body>
+</html>
